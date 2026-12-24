@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"cursorbridge/internal/strutil"
 	"net/http"
 	"strings"
 
@@ -48,7 +49,7 @@ func generateChatTitle(ctx context.Context, req *aiserverv1.GetChatTitleRequest,
 	}
 	title := strings.TrimSpace(result)
 	if len(title) > 100 {
-		title = title[:100]
+		title = strutil.Truncate(title, 100)
 	}
 	return title, nil
 }
@@ -67,7 +68,7 @@ func buildChatTitlePrompt(req *aiserverv1.GetChatTitleRequest) string {
 		}
 		if text := msg.GetText(); text != "" {
 			if len(text) > 500 {
-				text = text[:500] + "..."
+				text = strutil.Truncate(text, 500)
 			}
 			b.WriteString(text)
 		}

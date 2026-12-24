@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"github.com/tiktoken-go/tokenizer"
 	"net/http"
 	"strings"
 
@@ -14,11 +15,23 @@ func HandleCountTokens(reqBody []byte, contentType string) Result {
 	if err := decodeUnary(reqBody, contentType, req); err != nil {
 		return errResult(http.StatusBadRequest, "decode count tokens: "+err.Error())
 	}
+	enc, err := tokenizer.ForModel(tokenizer.Model(req.GetModelName()))
+	if err != nil {
+		// Providers without a known tokenizer use the local GPT-4 encoding.
+		enc, err = tokenizer.Get(tokenizer.Cl100kBase)
+		if err != nil {
+			return errResult(http.StatusInternalServerError, err.Error())
+		}
+	}
 	var total int32
 	var details []*aiserverv1.ContextItemTokenDetail
 	for _, item := range req.GetContextItems() {
 		text := extractContextItemText(item)
-		count := estimateTokenCount(text)
+		n, err := enc.Count(text)
+		if err != nil {
+			return errResult(http.StatusInternalServerError, err.Error())
+		}
+		count := int32(n)
 		total += count
 		details = append(details, &aiserverv1.ContextItemTokenDetail{
 			RelativeWorkspacePath: extractContextItemPath(item),
@@ -31,13 +44,6 @@ func HandleCountTokens(reqBody []byte, contentType string) Result {
 		return errResult(http.StatusInternalServerError, "marshal count tokens response: "+err.Error())
 	}
 	return Result{Status: http.StatusOK, ContentType: "application/proto", Body: body}
-}
-
-func estimateTokenCount(text string) int32 {
-	if text == "" {
-		return 0
-	}
-	return int32(len(text) / 4 + 1)
 }
 
 func extractContextItemText(item *aiserverv1.ContextItem) string {
