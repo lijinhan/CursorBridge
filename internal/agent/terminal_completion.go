@@ -65,10 +65,22 @@ func buildTerminalCompletionPrompt(req *aiserverv1.GetTerminalCompletionRequest)
 		b.WriteString(folder)
 		b.WriteString("\n")
 	}
+	for i, entry := range req.GetCurrentFolderStructure() {
+		if i >= 40 {
+			break
+		}
+		b.WriteString("Entry: " + entry.GetName() + "\n")
+	}
+	for i, file := range req.GetRelevantFiles() {
+		if i >= 10 {
+			break
+		}
+		b.WriteString("File: " + file.GetRelativeWorkspacePath() + "\n")
+	}
 	if len(req.GetCommandHistory()) > 0 {
 		b.WriteString("Recent commands:\n")
 		for i, cmd := range req.GetCommandHistory() {
-			if i > 10 {
+			if i >= 10 {
 				break
 			}
 			b.WriteString("  ")

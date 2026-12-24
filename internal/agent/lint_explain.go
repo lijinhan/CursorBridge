@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"strings"
 
@@ -62,7 +63,7 @@ func buildLintExplanationPrompt(req *aiserverv1.LintExplanationRequest) string {
 		b.WriteString("\n")
 	}
 	if chunk := req.GetChunk(); chunk != nil {
-		b.WriteString("Code context (starting at line ")
+		b.WriteString("Code context:\n")
 		b.WriteString(strings.TrimSpace(chunk.GetChunkContents()))
 		b.WriteString("\n")
 	}
@@ -77,4 +78,14 @@ func buildLintExplanationPrompt(req *aiserverv1.LintExplanationRequest) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+func StreamLintExplanation(ctx context.Context, data []byte, ct string, w io.Writer, resolver AdapterResolver, model string) {
+	result := HandleLintExplanation(ctx, data, ct, resolver, model)
+	if result.Status != http.StatusOK {
+		writeEndStreamError(w, http.StatusText(result.Status))
+		return
+	}
+	if writeFrame(w, result.Body, false) == nil {
+		_ = writeEndStream(w)
+	}
 }

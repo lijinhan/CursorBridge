@@ -13,12 +13,12 @@ import (
 func HandleStreamDiffReview(ctx context.Context, reqBody []byte, contentType string, rawWriter io.Writer, resolve AdapterResolver, selectedModel string) {
 	req := &aiserverv1.GetDiffReviewRequest{}
 	if err := decodeUnary(reqBody, contentType, req); err != nil {
-		writeDiffReviewEndStreamError(rawWriter, "decode diff review: "+err.Error())
+		writeEndStreamError(rawWriter, "decode diff review: "+err.Error())
 		return
 	}
 	target, ok := ResolveAdapterForModel(resolve.Resolve(), selectedModel)
 	if !ok {
-		writeDiffReviewEndStreamError(rawWriter, "no BYOK adapter configured")
+		writeEndStreamError(rawWriter, "no BYOK adapter configured")
 		return
 	}
 	stream := pickProviderStreamer(target.ProviderType)
@@ -38,7 +38,7 @@ func HandleStreamDiffReview(ctx context.Context, reqBody []byte, contentType str
 				Response: &aiserverv1.StreamDiffReviewResponse_Text{Text: chunk},
 			}
 			body, _ := proto.Marshal(resp)
-			if err := writeFrame(rawWriter, body, done); err != nil {
+			if err := writeFrame(rawWriter, body, false); err != nil {
 				return err
 			}
 			flushIfPossible(rawWriter)
@@ -46,7 +46,7 @@ func HandleStreamDiffReview(ctx context.Context, reqBody []byte, contentType str
 		return nil
 	})
 	if err != nil {
-		writeDiffReviewEndStreamError(rawWriter, err.Error())
+		writeEndStreamError(rawWriter, err.Error())
 		return
 	}
 	_ = writeEndStream(rawWriter)
@@ -80,12 +80,4 @@ func buildDiffReviewPrompt(req *aiserverv1.GetDiffReviewRequest) string {
 		b.WriteString("\n")
 	}
 	return b.String()
-}
-
-func writeDiffReviewEndStreamError(w io.Writer, msg string) {
-	resp := &aiserverv1.StreamDiffReviewResponse{
-		Response: &aiserverv1.StreamDiffReviewResponse_Text{Text: "Error: " + msg},
-	}
-	body, _ := proto.Marshal(resp)
-	_ = writeFrame(w, body, true)
 }
