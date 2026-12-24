@@ -146,3 +146,15 @@ MIT
 ## 日志
 
 通过环境变量 `CURSORBRIDGE_LOG_LEVEL` 设置日志级别（`debug`、`info`、`warn`、`error`，默认 `info`）。配置目录中的 `cursorbridge.log` 达到 10 MiB 后轮转，最多保留 3 份备份，最长保留 14 天。
+
+## 本地内容服务
+
+标题、对话摘要、简述和后续问题使用当前模型。对话摘要只处理本地已有的最近 12 轮对话。终端补全会将当前命令、最近命令、目录和相关文件名发送给配置的模型，请避免在命令中包含密钥。差异审查和 Lint 解释使用审查模型。Token 计数使用本地分词器，无法识别的模型回退到 cl100k_base，与服务商账单可能不同。
+
+如需提供静态 MCP 工具列表，在设置目录创建 `mcp-tools.json`。文件使用 GetMcpToolsResponse 的 JSON 格式，例如
+
+```json
+{"tools":[{"name":"catalog","description":"列出条目","serverName":"local","parameters":"{\"type\":\"object\"}"}]}
+```
+
+未配置时返回空列表。此清单仅描述工具，不会启动 MCP 服务或执行命令。

@@ -204,6 +204,9 @@ func New(addr string, ca *certs.CA, gw *relay.Gateway, resolver AgentResolver, s
 				return req, resp
 			}
 			// 2. Agent-handled paths → BYOK layer processes them
+			if endpoint, ok := contentEndpoints[path]; ok {
+				return req, endpoint(req, resolver, selectedModel)
+			}
 			if _, ok := agentAPI2Paths[path]; ok {
 				if path == "/aiserver.v1.BidiService/BidiAppend" {
 					return req, handleBidiAppend(req)
