@@ -9,7 +9,6 @@ import (
 	aiserverv1 "cursorbridge/internal/protocodec/gen/aiserver/v1"
 
 	"cursorbridge/internal/logutil"
-	"cursorbridge/internal/strutil"
 )
 
 // setupRunSSESession prepares the SSE streaming session: decodes the request,
@@ -33,7 +32,7 @@ func setupRunSSESession(
 	requestID := bid.GetRequestId()
 	sess := WaitForSession(ctx, requestID)
 	if sess != nil {
-			logutil.Debug("setup: session resolved", "requestID", requestID, "conversationID", sess.ConversationID, "userText", strutil.Truncate(sess.UserText, 80), "mode", sess.Mode)
+			logutil.Debug("setup: session resolved", "requestID", requestID, "conversationID", sess.ConversationID, "userTextLen", len(sess.UserText), "mode", sess.Mode)
 	}
 	// When the session has a ConversationID but no UserText (continuation
 	// round or prewarm), try to fill UserText from on-disk history.

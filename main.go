@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 
 	"cursorbridge/internal/bridge"
 	"cursorbridge/internal/logutil"
@@ -34,7 +35,7 @@ func init() {
 }
 
 func main() {
-	if err := logutil.Init("info"); err != nil {
+	if err := logutil.Init(os.Getenv("CURSORBRIDGE_LOG_LEVEL")); err != nil {
 		log.Printf("logutil init: %v", err)
 	}
 	defer logutil.Close()

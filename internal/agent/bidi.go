@@ -185,7 +185,7 @@ func extractIntoSession(sess *Session, acm *agentv1.AgentClientMessage) {
 		//  2. system-role messages in ConversationState.root_prompt_messages_json
 		if csp := run.GetCustomSystemPrompt(); csp != "" {
 			sess.CursorSystemPrompt = csp
-			logutil.Debug("custom_system_prompt", "len", len(csp), "prefix", strutil.Truncate(csp, 100))
+			logutil.Debug("custom_system_prompt", "len", len(csp))
 		} else {
 			logutil.Debug("custom_system_prompt is empty")
 		}
@@ -251,7 +251,7 @@ func extractIntoSession(sess *Session, acm *agentv1.AgentClientMessage) {
 			blobs := sess.State.GetRootPromptMessagesJson()
 			logutil.Debug("root_prompt_messages_json", "count", len(blobs))
 			for i, b := range blobs {
-				logutil.Debug("root_prompt_messages_json entry", "index", i, "len", len(b), "prefix", strutil.Truncate(string(b), 200))
+				logutil.Debug("root_prompt_messages_json entry", "index", i, "len", len(b))
 			}
 			sess.CursorSystemPrompt = extractSystemPromptFromRootMessages(sess.State)
 			if sess.CursorSystemPrompt != "" {
