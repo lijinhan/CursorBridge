@@ -10,19 +10,20 @@ import (
 const appVersionTag = "v1.0.1"
 
 type UpdateState struct {
-	Checking   bool              `json:"checking"`
-	Available  bool              `json:"available"`
-	Downloading bool             `json:"downloading"`
-	Installing bool              `json:"installing"`
-	Info       *updater.UpdateInfo `json:"info,omitempty"`
-	Progress   *updater.DownloadProgress `json:"progress,omitempty"`
-	Error      string            `json:"error,omitempty"`
+	Checking    bool                      `json:"checking"`
+	Available   bool                      `json:"available"`
+	Downloading bool                      `json:"downloading"`
+	Installing  bool                      `json:"installing"`
+	Info        *updater.UpdateInfo       `json:"info,omitempty"`
+	Progress    *updater.DownloadProgress `json:"progress,omitempty"`
+	Error       string                    `json:"error,omitempty"`
 }
 
 type UpdateService struct {
-	mu     sync.Mutex
-	state  UpdateState
-	quitFn func()
+	mu      sync.Mutex
+	state   UpdateState
+	quitFn  func()
+	archive string
 }
 
 func NewUpdateService(quitFn func()) *UpdateService {
@@ -38,9 +39,10 @@ func (u *UpdateService) GetState() UpdateState {
 func (u *UpdateService) CheckForUpdates() UpdateState {
 	u.mu.Lock()
 	if u.state.Checking || u.state.Downloading || u.state.Installing {
-		u.mu.Unlock()
+		defer u.mu.Unlock()
 		return u.state
 	}
+	u.archive = ""
 	u.state = UpdateState{Checking: true}
 	u.mu.Unlock()
 
@@ -63,9 +65,10 @@ func (u *UpdateService) DownloadUpdate() UpdateState {
 	u.mu.Lock()
 	info := u.state.Info
 	if info == nil || !info.HasUpdate || u.state.Downloading || u.state.Installing {
-		u.mu.Unlock()
+		defer u.mu.Unlock()
 		return u.state
 	}
+	u.archive = ""
 	u.state.Downloading = true
 	u.state.Progress = nil
 	u.mu.Unlock()
@@ -85,7 +88,7 @@ func (u *UpdateService) DownloadUpdate() UpdateState {
 	u.state.Downloading = false
 	u.state.Available = true
 	u.state.Info = info
-	u.state.Info.Filename = path // store local path for install step
+	u.archive = path
 	u.state.Progress = &updater.DownloadProgress{Percent: 100, Path: path}
 	return u.state
 }
@@ -93,18 +96,20 @@ func (u *UpdateService) DownloadUpdate() UpdateState {
 func (u *UpdateService) InstallUpdate() UpdateState {
 	u.mu.Lock()
 	info := u.state.Info
-	if info == nil || u.state.Installing {
-		u.mu.Unlock()
+	if info == nil || u.archive == "" || u.state.Downloading || u.state.Installing {
+		defer u.mu.Unlock()
 		return u.state
 	}
 	u.state.Installing = true
+	archive := u.archive
+	u.archive = ""
 	u.mu.Unlock()
 
-	newBinary, err := updater.PrepareInstall(info.Filename)
+	newBinary, err := updater.PrepareInstall(archive)
 	if err != nil {
 		u.mu.Lock()
 		u.state = UpdateState{Error: err.Error(), Info: info}
-		u.mu.Unlock()
+		defer u.mu.Unlock()
 		return u.state
 	}
 
@@ -124,6 +129,10 @@ func (u *UpdateService) InstallUpdate() UpdateState {
 func (u *UpdateService) DismissUpdate() UpdateState {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.state.Installing || u.state.Downloading || u.state.Checking {
+		return u.state
+	}
+	u.archive = ""
 	u.state = UpdateState{}
 	return u.state
 }

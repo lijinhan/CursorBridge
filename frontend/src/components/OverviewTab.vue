@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { ProxyService } from "../../bindings/cursorbridge/internal/bridge";
 import { Browser, System } from "@wailsio/runtime";
 import { useProxyStore } from "../stores/proxy";
-import { t } from "../i18n";
+import { t, locale, setLocale } from "../i18n";
 import OpenAIMark from "./logos/OpenAIMark.vue";
 import AnthropicMark from "./logos/AnthropicMark.vue";
 
@@ -13,25 +13,18 @@ const APP_VERSION = "1.0.1";
 const GITHUB_REPO = "lijinhan/CursorBridge";
 const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
 
-const OS_LABEL = (() => {
+const OS_LABEL = computed(() => {
   try {
-    if (System.IsWindows()) return "Windows 版本";
-    if (System.IsMac()) return "macOS 版本";
-    if (System.IsLinux()) return "Linux 版本";
+    if (System.IsWindows()) return t('settings.osWindows');
+    if (System.IsMac()) return t('settings.osMac');
+    if (System.IsLinux()) return t('settings.osLinux');
   } catch {
     /* runtime not ready (dev tools preview) — fall through */
   }
-  return "桌面版本";
-})();
+  return t('settings.osDesktop');
+});
 
-const updateBusy = ref(false);
 
-const HELP = {
-  maxLoopRounds:
-    "Agent 工具调用循环的最大轮次。0 = 不限制（沿用原生 Cursor 体验，由客户端控制何时停止）。",
-  maxTurnDurationMin:
-    "每次 Agent 会话的最大时长（分钟）。0 = 不限制（沿用原生体验）。",
-};
 
 function openEditor(i: number) {
   emit("openEditor", i);
@@ -47,7 +40,7 @@ async function openSettingsFolder() {
 
 function openRepo() {
   Browser.OpenURL(GITHUB_URL).catch((e: any) => {
-    alert(`无法打开浏览器: ${e?.message ?? String(e)}`);
+    alert(t('footer.cannotOpenBrowser', { error: e?.message ?? String(e) }));
   });
 }
 
@@ -60,13 +53,13 @@ const emit = defineEmits<{
   <div class="page">
     <!-- Model list -->
     <div class="overview-section-head">
-      <h3>模型</h3>
+      <h3>{{ t('overview.models') }}</h3>
       <button class="btn btn-primary btn-sm" @click="openEditor(-1)">
-        + 添加模型
+        {{ t('overview.addModel') }}
       </button>
     </div>
     <div v-if="!store.cfg.modelAdapters.length" class="empty-mini">
-      暂无已配置的模型。
+      {{ t('overview.noModels') }}
     </div>
     <div v-else class="overview-models">
       <article
@@ -80,7 +73,7 @@ const emit = defineEmits<{
           class="ov-logo"
         />
         <div class="ov-info">
-          <div class="ov-name">{{ a.displayName || "未命名" }}</div>
+          <div class="ov-name">{{ a.displayName || t('overview.unnamed') }}</div>
           <div class="ov-id mono">{{ a.modelID || "—" }}</div>
         </div>
         <span
@@ -105,15 +98,15 @@ const emit = defineEmits<{
     <div class="card" style="margin-top: 16px">
       <div class="row">
         <div class="row-text">
-          <div class="row-title">默认活动模型</div>
+          <div class="row-title">{{ t('settings.activeModel') }}</div>
           <div class="row-desc">
-            Controls which model new chats and unqualified requests use by default.
+            {{ t('settings.activeModelDesc') }}
           </div>
           <div class="special-model-grid">
             <label class="special-model-field">
-              <span>New chats</span>
+              <span>{{ t('settings.newChats') }}</span>
               <select v-model="store.cfg.activeModelID" @change="store.persistConfig">
-                <option value="">First configured model</option>
+                <option value="">{{ t('settings.firstModel') }}</option>
                 <option v-for="opt in store.modelOptions" :key="`active-${opt.value}`" :value="opt.value">
                   {{ opt.label }}
                 </option>
@@ -125,24 +118,24 @@ const emit = defineEmits<{
       <div class="hr" />
       <div class="row">
         <div class="row-text">
-          <div class="row-title">Specialized model routing</div>
+          <div class="row-title">{{ t('settings.specializedRouting') }}</div>
           <div class="row-desc">
-            Choose dedicated models for commit message generation and code review.
+            {{ t('settings.activeModelDesc') }}
           </div>
           <div class="special-model-grid">
             <label class="special-model-field">
-              <span>Commit generator</span>
+              <span>{{ t('settings.commitGen') }}</span>
               <select v-model="store.cfg.commitModelID" @change="store.persistConfig">
-                <option value="">Default model</option>
+                <option value="">{{ t('settings.defaultModel') }}</option>
                 <option v-for="opt in store.modelOptions" :key="`commit-${opt.value}`" :value="opt.value">
                   {{ opt.label }}
                 </option>
               </select>
             </label>
             <label class="special-model-field">
-              <span>Code review</span>
+              <span>{{ t('settings.codeReview') }}</span>
               <select v-model="store.cfg.reviewModelID" @change="store.persistConfig">
-                <option value="">Default model</option>
+                <option value="">{{ t('settings.defaultModel') }}</option>
                 <option v-for="opt in store.modelOptions" :key="`review-${opt.value}`" :value="opt.value">
                   {{ opt.label }}
                 </option>
@@ -155,18 +148,18 @@ const emit = defineEmits<{
       <div class="row">
         <div class="row-text">
           <div class="row-title">
-            Trust local CA
+            {{ t('settings.trustCA') }}
             <span
               :class="[
                 'row-chip',
                 store.state.caInstalled ? 'chip-ok' : 'chip-warn',
               ]"
             >
-              {{ store.state.caInstalled ? "Installed" : "Not installed" }}
+              {{ store.state.caInstalled ? t('settings.installed') : t('settings.notInstalled') }}
             </span>
           </div>
           <div class="row-desc">
-            Adds cursor-byok's CA to the current-user trusted store so
+            Adds CursorBridge's CA to the current-user trusted store so
             Cursor can verify TLS on intercepted connections.
           </div>
           <div class="row-subdesc">
@@ -183,7 +176,7 @@ const emit = defineEmits<{
             :disabled="store.caBusy"
             @click="store.toggleCAInstall"
           >
-            {{ store.state.caInstalled ? "Uninstall CA" : "Install CA" }}
+            {{ store.state.caInstalled ? t('settings.uninstallCA') : t('settings.installCA') }}
           </button>
         </div>
       </div>
@@ -191,16 +184,15 @@ const emit = defineEmits<{
       <div class="row">
         <div class="row-text">
           <div class="row-title">
-            Agent loop limits
-            <span class="row-chip chip-info">0 = native</span>
+            {{ t('settings.loopLimits') }}
+            <span class="row-chip chip-info">{{ t('settings.zeroNative') }}</span>
           </div>
           <div class="row-desc">
-            Cap the agent tool-call loop. 0 means no limit — Cursor's native
-            behaviour where the client controls when to stop.
+            {{ t('help.maxLoopRounds') }}
           </div>
           <div class="special-model-grid">
             <label class="special-model-field">
-              <span>Max rounds</span>
+              <span>{{ t('settings.maxRounds') }}</span>
               <input
                 v-model.number="store.cfg.maxLoopRounds"
                 type="number"
@@ -211,7 +203,7 @@ const emit = defineEmits<{
               />
             </label>
             <label class="special-model-field">
-              <span>Max duration (min)</span>
+              <span>{{ t('settings.maxDuration') }}</span>
               <input
                 v-model.number="store.cfg.maxTurnDurationMin"
                 type="number"
@@ -227,15 +219,15 @@ const emit = defineEmits<{
       <div class="hr" />
       <div class="row">
         <div class="row-text">
-          <div class="row-title">Settings folder</div>
-          <div class="row-desc">Your config and CA live here.</div>
+          <div class="row-title">{{ t('settings.settingsFolder') }}</div>
+          <div class="row-desc">{{ t('settings.configDesc') }}</div>
           <code class="row-path">{{
             store.state.caPath?.replace(/\\ca\\ca\.crt$/, "") || ""
           }}</code>
         </div>
         <div class="row-actions">
           <button class="btn btn-ghost" @click="openSettingsFolder">
-            Open folder
+            {{ t('settings.openFolder') }}
           </button>
         </div>
       </div>
@@ -243,7 +235,7 @@ const emit = defineEmits<{
 
     <div v-if="store.state.lastError" class="error-banner">
       {{ store.state.lastError }}
-      <button class="error-dismiss" @click="store.clearError()" title="Dismiss">✕</button>
+      <button class="error-dismiss" @click="store.clearError()" :title="t('footer.dismiss')">✕</button>
     </div>
 
     <div class="footer">
@@ -251,13 +243,19 @@ const emit = defineEmits<{
       <span class="sep">·</span>
       <span>{{ OS_LABEL }}</span>
       <span class="footer-spacer" />
+      <select class="locale-select" :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value)">
+        <option value="zh-CN">中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
+      </select>
       <button class="link-btn" @click="openRepo">GitHub</button>
       <button
         class="link-btn"
         @click="store.checkForUpdates()"
-        :disabled="store.updateState.checking"
+        :disabled="store.updateState.checking || store.updateState.downloading || store.updateState.installing"
       >
-        {{ store.updateState.checking ? "Checking…" : "Check for updates" }}
+        {{ store.updateState.checking ? t('footer.checking') : t('footer.checkUpdates') }}
       </button>
     </div>
 
@@ -265,22 +263,22 @@ const emit = defineEmits<{
     <div v-if="store.updateState.available && store.updateState.info && !store.updateState.installing" class="update-banner">
       <div class="update-info">
         <span class="update-icon">↑</span>
-        <span>New version available: <b>{{ store.updateState.info.latestTag }}</b></span>
-        <span class="update-current">(current: {{ store.updateState.info.currentTag }})</span>
+        <span>{{ t('footer.updateAvailable', {version: store.updateState.info.latestTag}) }}</span>
+        <span class="update-current">({{ store.updateState.info.currentTag }})</span>
       </div>
       <div class="update-actions">
         <template v-if="!store.updateState.downloading && !store.updateState.progress?.percent">
-          <button class="btn btn-primary btn-sm" @click="store.downloadUpdate()">Download</button>
-          <button class="btn btn-ghost btn-sm" @click="store.dismissUpdate()">Dismiss</button>
+          <button class="btn btn-primary btn-sm" @click="store.downloadUpdate()">{{ t('footer.download') }}</button>
+          <button class="btn btn-ghost btn-sm" @click="store.dismissUpdate()">{{ t('footer.dismiss') }}</button>
         </template>
         <template v-else-if="store.updateState.downloading || (store.updateState.progress && store.updateState.progress.percent < 100)">
           <div class="update-progress">
-            <div class="update-progress-bar" :style="{ width: store.updateState.progress?.percent + '%' }" />
+            <div class="update-progress-bar" :style="{ width: (store.updateState.progress?.percent ?? 0) + '%' }" />
           </div>
           <span class="update-progress-text">{{ store.updateState.progress?.percent ?? 0 }}%</span>
         </template>
         <template v-else>
-          <button class="btn btn-primary btn-sm" @click="store.installUpdate()">Install &amp; Restart</button>
+          <button class="btn btn-primary btn-sm" @click="store.installUpdate()">{{ t('footer.install') }}</button>
         </template>
       </div>
     </div>
@@ -288,7 +286,7 @@ const emit = defineEmits<{
     <!-- Update error -->
     <div v-if="store.updateState.error" class="update-error">
       {{ store.updateState.error }}
-      <button class="error-dismiss" @click="store.dismissUpdate()" title="Dismiss">✕</button>
+      <button class="error-dismiss" @click="store.dismissUpdate()" :title="t('footer.dismiss')">✕</button>
     </div>
   </div>
 </template>
@@ -432,5 +430,14 @@ const emit = defineEmits<{
   border-radius: 8px;
   font-size: 12px;
   color: #f87171;
+}
+.locale-select {
+  background: #18181b;
+  border: 1px solid #27272a;
+  color: #a1a1aa;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
 }
 </style>

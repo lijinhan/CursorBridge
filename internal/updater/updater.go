@@ -50,9 +50,9 @@ type DownloadProgress struct {
 
 // githubRelease is the subset of the GitHub API response we care about.
 type githubRelease struct {
-	TagName string         `json:"tag_name"`
-	HTMLURL string         `json:"html_url"`
-	Assets  []githubAsset  `json:"assets"`
+	TagName string        `json:"tag_name"`
+	HTMLURL string        `json:"html_url"`
+	Assets  []githubAsset `json:"assets"`
 }
 
 type githubAsset struct {
@@ -196,6 +196,9 @@ func Check(ctx context.Context, currentTag string) (UpdateInfo, error) {
 		return info, fmt.Errorf("no matching asset found for %s", targetName)
 	}
 
+	if info.SHA256URL == "" {
+		return info, fmt.Errorf("missing checksum for %s", targetName)
+	}
 	info.HasUpdate = true
 	return info, nil
 }
@@ -204,6 +207,9 @@ func Check(ctx context.Context, currentTag string) (UpdateInfo, error) {
 // verifies the SHA-256 checksum. The onProgress callback is called
 // periodically with download progress.
 func Download(ctx context.Context, info UpdateInfo, onProgress func(DownloadProgress)) (string, error) {
+	if info.SHA256URL == "" {
+		return "", fmt.Errorf("missing SHA-256 URL")
+	}
 	if info.DownloadURL == "" {
 		return "", fmt.Errorf("no download URL")
 	}
@@ -217,6 +223,11 @@ func Download(ctx context.Context, info UpdateInfo, onProgress func(DownloadProg
 		return "", fmt.Errorf("create updates dir: %w", err)
 	}
 
+	if !filepath.IsLocal(info.Filename) || filepath.Base(info.Filename) != info.Filename {
+		return "", fmt.Errorf("invalid asset filename")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
 	archivePath := filepath.Join(updatesDir, info.Filename)
 	if err := downloadFile(ctx, info.DownloadURL, archivePath, info.FileSize, onProgress); err != nil {
 		return "", fmt.Errorf("download: %w", err)
@@ -310,8 +321,7 @@ func downloadFile(ctx context.Context, url, destPath string, size int64, onProgr
 // actual hash of the local archive.
 func verifyChecksum(ctx context.Context, archivePath, sha256URL string) error {
 	if sha256URL == "" {
-		debuglog.Printf("[UPDATER] no SHA-256 URL, skipping verification")
-		return nil
+		return fmt.Errorf("missing SHA-256 URL")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)

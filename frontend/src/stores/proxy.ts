@@ -173,21 +173,33 @@ export const useProxyStore = defineStore("proxy", () => {
     state.value.lastError = undefined;
   }
 
-  async function checkForUpdates() {
-    updateState.value = (await UpdateService.CheckForUpdates()) as UpdateState;
+  async function runUpdate(action: () => Promise<UpdateState>, phase?: "checking" | "downloading" | "installing") {
+    const state = updateState.value;
+    if (state.checking || state.downloading || state.installing) return;
+    if (phase) state[phase] = true;
+    let polling = false;
+    const timer = phase === "downloading" ? window.setInterval(async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const snapshot = await UpdateService.GetState();
+        if (updateState.value === state) state.progress = snapshot.progress;
+      } catch { /* The download promise reports final errors. */ }
+      finally { polling = false; }
+    }, 300) : undefined;
+    try {
+      updateState.value = await action();
+    } catch (error) {
+      updateState.value = {checking: false, downloading: false, installing: false, available: false, error: String(error)};
+    } finally {
+      window.clearInterval(timer);
+    }
   }
 
-  async function downloadUpdate() {
-    updateState.value = (await UpdateService.DownloadUpdate()) as UpdateState;
-  }
-
-  async function installUpdate() {
-    updateState.value = (await UpdateService.InstallUpdate()) as UpdateState;
-  }
-
-  async function dismissUpdate() {
-    updateState.value = (await UpdateService.DismissUpdate()) as UpdateState;
-  }
+  const checkForUpdates = () => runUpdate(UpdateService.CheckForUpdates, "checking");
+  const downloadUpdate = () => runUpdate(UpdateService.DownloadUpdate, "downloading");
+  const installUpdate = () => runUpdate(UpdateService.InstallUpdate, "installing");
+  const dismissUpdate = () => runUpdate(UpdateService.DismissUpdate);
 
   return {
     state, cfg, tweaks, busy, caBusy, providerTab, stats, statsLoading,
