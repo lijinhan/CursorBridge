@@ -35,7 +35,14 @@ func HandleGetCompletion(ctx context.Context, reqBody []byte, contentType string
 
 func generateCompletion(ctx context.Context, req *aiserverv1.GetCompletionRequest, target AdapterTarget, stream providerStreamer) (string, float32, error) {
 	prompt := buildCompletionPrompt(req)
+	if strings.TrimSpace(prompt) == "" {
+		return "", 0, nil
+	}
+	if strings.EqualFold(target.ProviderType, "anthropic") {
+		prompt = "Complete the insertion between the two code sections.\n" + strings.NewReplacer("<prefix>", "<before_cursor>", "<cursor><suffix>", "</before_cursor><after_cursor>").Replace(prompt) + "</after_cursor>"
+	}
 	fastOpts := target.Opts
+	fastOpts.ThinkingBudget = 0
 	fastOpts.ReasoningEffort = ""
 	fastOpts.ServiceTier = ""
 	if fastOpts.MaxOutputTokens <= 0 || fastOpts.MaxOutputTokens > 60 {
@@ -97,6 +104,12 @@ func buildCompletionPrompt(req *aiserverv1.GetCompletionRequest) string {
 			b.WriteString(strings.Join(lines, "\n"))
 			b.WriteString("\n")
 		}
+	}
+	for i, item := range req.GetSuggestionsFromEditor() {
+		if i >= 5 {
+			break
+		}
+		b.WriteString("Editor candidate: " + item + "\n")
 	}
 	if ec := req.GetExplicitContext(); ec != nil {
 		if ctx := strings.TrimSpace(ec.GetContext()); ctx != "" {
