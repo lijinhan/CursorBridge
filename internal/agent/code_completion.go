@@ -2,9 +2,10 @@ package agent
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
+	"time"
+	"unicode/utf16"
 
 	aiserverv1 "cursorbridge/internal/protocodec/gen/aiserver/v1"
 
@@ -40,14 +41,20 @@ func generateCompletion(ctx context.Context, req *aiserverv1.GetCompletionReques
 	if fastOpts.MaxOutputTokens <= 0 || fastOpts.MaxOutputTokens > 60 {
 		fastOpts.MaxOutputTokens = 60
 	}
-	result, err := collectSingleResponse(ctx, stream, target.BaseURL, target.APIKey, target.Model, fastOpts, []openAIMessage{
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	var output strings.Builder
+	_, err := stream(ctx, target.BaseURL, target.APIKey, target.Model, []openAIMessage{
 		textMessage("system", "You are a code completion engine. Given code context with a cursor position, output ONLY the code that should be inserted at the cursor. No explanations, no markdown, no comments — just the raw code snippet to complete the line/block."),
 		textMessage("user", prompt),
+	}, nil, fastOpts, func(text, _ string, _ bool) error {
+		output.WriteString(text)
+		return nil
 	})
 	if err != nil {
 		return "", 0, err
 	}
-	completion := strings.TrimSpace(result)
+	completion := output.String()
 	score := float32(0.8)
 	if completion == "" {
 		score = 0
@@ -69,26 +76,25 @@ func buildCompletionPrompt(req *aiserverv1.GetCompletionRequest) string {
 			b.WriteString("\n")
 		}
 	}
-	if pos := req.GetCursorPosition(); pos != nil {
-		b.WriteString("Cursor position: line ")
-		b.WriteString(int32Str(pos.GetLine()))
-		b.WriteString(", column ")
-		b.WriteString(int32Str(pos.GetColumn()))
-		b.WriteString("\n")
-	}
-	if sl := req.GetSurroundingLines(); sl != nil {
+	if sl, pos := req.GetSurroundingLines(), req.GetCursorPosition(); sl != nil && pos != nil {
 		lines := sl.GetLines()
-		startLine := sl.GetStartLine()
-		cursorLine := req.GetCursorPosition().GetLine()
-		b.WriteString("Code context:\n")
-		for i, line := range lines {
-			lineNum := startLine + int32(i)
-			prefix := "  "
-			if lineNum == cursorLine {
-				prefix = ">>"
+		row := int(pos.GetLine()) - int(sl.GetStartLine())
+		if row >= 0 && row < len(lines) {
+			line := lines[row]
+			// Editor columns count UTF-16 code units. Never split a surrogate pair.
+			col := int(pos.GetColumn())
+			offset := 0
+			for _, r := range line {
+				col -= utf16.RuneLen(r)
+				if col < 0 {
+					break
+				}
+				offset += len(string(r))
 			}
-			b.WriteString(prefix)
-			b.WriteString(line)
+			lines = append([]string(nil), lines...)
+			lines[row] = line[:offset] + "<cursor><suffix>" + line[offset:]
+			b.WriteString("<prefix>")
+			b.WriteString(strings.Join(lines, "\n"))
 			b.WriteString("\n")
 		}
 	}
@@ -100,8 +106,4 @@ func buildCompletionPrompt(req *aiserverv1.GetCompletionRequest) string {
 		}
 	}
 	return b.String()
-}
-
-func int32Str(v int32) string {
-	return fmt.Sprintf("%d", v)
 }
