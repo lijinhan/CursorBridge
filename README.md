@@ -142,3 +142,7 @@ cd frontend && npm run dev
 ## 许可证
 
 MIT
+
+## 日志
+
+通过环境变量 `CURSORBRIDGE_LOG_LEVEL` 设置日志级别（`debug`、`info`、`warn`、`error`，默认 `info`）。配置目录中的 `cursorbridge.log` 达到 10 MiB 后轮转，最多保留 3 份备份，最长保留 14 天。
