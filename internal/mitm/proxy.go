@@ -121,7 +121,6 @@ func New(addr string, ca *certs.CA, gw *relay.Gateway, resolver AgentResolver, s
 		"/aiserver.v1.AiService/GetPaywallState":        {},
 		"/aiserver.v1.AiService/GetAiderConfig":         {},
 		"/aiserver.v1.AiService/GetMcpServers":          {},
-		"/aiserver.v1.AiService/GetNotepad":             {},
 		"/aiserver.v1.AiService/GetUserStatus":          {},
 		"/aiserver.v1.AiService/GetUserPreferences":     {},
 		"/aiserver.v1.AiService/GetLspTools":            {},
@@ -191,6 +190,9 @@ func New(addr string, ca *certs.CA, gw *relay.Gateway, resolver AgentResolver, s
 		_, isAuthHost := authHosts[host]
 		_, isAPI2Host := api2Hosts[host]
 		if isAPI2Host {
+			if path == "/aiserver.v1.AiService/GetNotepad" {
+				return req, handleGetNotepad(req)
+			}
 			// 1. Synthetic paths → return mock proto (BYOK model list, etc.)
 			if _, ok := syntheticAPI2Paths[path]; ok && gw != nil {
 				if body := gw.SyntheticPath(path); body != nil {

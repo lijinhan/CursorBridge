@@ -56,7 +56,7 @@ export type CursorTweaks = {
   proxyKerberos: boolean;
 };
 
-export type View = "overview" | "models" | "stats" | "editor";
+export type View = "overview" | "models" | "stats" | "notes" | "editor";
 export type Provider = "openai" | "anthropic" | "gemini" | "deepseek" | "ollama" | "lmstudio" | "mistral" | "custom";
 
 export type ModelUsageEntry = {

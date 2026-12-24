@@ -10,6 +10,7 @@ import TabNav from "./TabNav.vue";
 import OverviewTab from "./OverviewTab.vue";
 import ModelsTab from "./ModelsTab.vue";
 import ModelEditor from "./ModelEditor.vue";
+import NotesTab from "./NotesTab.vue";
 import StatsTab from "./StatsTab.vue";
 import CloseDialog from "./CloseDialog.vue";
 
@@ -180,6 +181,10 @@ function onRefresh() {
       @update:showApiKey="showApiKey = $event"
       @update:editorModel="onEditorModelUpdate"
     />
+
+    <KeepAlive>
+      <NotesTab v-if="currentView === 'notes'" />
+    </KeepAlive>
 
     <!-- ============ CLOSE DIALOG ============ -->
     <CloseDialog :show="showCloseDialog" />

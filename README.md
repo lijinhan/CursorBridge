@@ -158,3 +158,13 @@ MIT
 ```
 
 未配置时返回空列表。此清单仅描述工具，不会启动 MCP 服务或执行命令。
+
+## 本地笔记
+
+在「笔记」页新建、编辑、重命名或删除笔记。点击保存后写入应用设置目录的 `notepads.json`。同名笔记不会相互覆盖。切换页签会保留编辑内容，退出前请保存。
+
+本地只读接口 `/aiserver.v1.AiService/GetNotepad` 按名称查找笔记。仓库的协议文件没有定义此 RPC，应用约定使用 `ConversationMessage.NotepadContext` 的 name 和 text 字段。空名称不会返回笔记列表。尚未确认不同 Cursor 版本是否使用相同的消息结构。
+
+## 测试与版本规划
+
+参见[回归命令、平台验收和迭代计划](docs/roadmap.zh-CN.md)。
