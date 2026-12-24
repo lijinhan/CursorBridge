@@ -2,12 +2,15 @@ package bridge
 
 import (
 	"context"
+	_ "embed"
+	"strings"
 	"sync"
 
 	"cursorbridge/internal/updater"
 )
 
-const appVersionTag = "v1.0.1"
+//go:embed version.txt
+var appVersionTag string
 
 type UpdateState struct {
 	Checking    bool                      `json:"checking"`
@@ -46,7 +49,7 @@ func (u *UpdateService) CheckForUpdates() UpdateState {
 	u.state = UpdateState{Checking: true}
 	u.mu.Unlock()
 
-	info, err := updater.Check(context.Background(), appVersionTag)
+	info, err := updater.Check(context.Background(), strings.TrimSpace(appVersionTag))
 
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -105,7 +108,7 @@ func (u *UpdateService) InstallUpdate() UpdateState {
 	u.archive = ""
 	u.mu.Unlock()
 
-	newBinary, err := updater.PrepareInstall(archive)
+	newBinary, err := updater.PrepareInstall(archive, info.SHA256URL)
 	if err != nil {
 		u.mu.Lock()
 		u.state = UpdateState{Error: err.Error(), Info: info}
@@ -120,7 +123,7 @@ func (u *UpdateService) InstallUpdate() UpdateState {
 		u.state = UpdateState{Error: err.Error(), Info: info}
 		return u.state
 	}
-	// If we reach here, the install script was launched and quitFn was called.
+	// If we reach here, the replacement was launched and quitFn was called.
 	// The app will exit shortly.
 	u.state.Installing = true
 	return u.state

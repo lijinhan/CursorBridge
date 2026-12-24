@@ -12,7 +12,7 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -36,6 +36,7 @@ type UpdateInfo struct {
 	Filename     string `json:"filename,omitempty"`
 	FileSize     int64  `json:"fileSize,omitempty"`
 	SHA256URL    string `json:"sha256URL,omitempty"`
+	BlocksURL    string `json:"-"`
 	ChangelogURL string `json:"changelogURL,omitempty"`
 }
 
@@ -64,26 +65,10 @@ type githubAsset struct {
 // platformSuffix returns the asset filename suffix for the current OS/arch.
 // This must match the naming convention in .github/workflows/release.yml.
 func platformSuffix() string {
-	osName := runtime.GOOS
-	arch := runtime.GOOS
-	switch runtime.GOOS {
-	case "windows":
-		osName = "windows"
-		arch = "amd64"
-	case "darwin":
-		osName = "macos-universal"
-		arch = ""
-	case "linux":
-		osName = "linux"
-		arch = "amd64"
-	default:
-		osName = runtime.GOOS
-		arch = runtime.GOARCH
+	if runtime.GOOS == "darwin" {
+		return "-macos-universal"
 	}
-	if arch != "" {
-		return fmt.Sprintf("-%s-%s", osName, arch)
-	}
-	return "-" + osName
+	return "-" + runtime.GOOS + "-" + runtime.GOARCH
 }
 
 // assetName returns the expected asset filename for the current platform.
@@ -187,6 +172,9 @@ func Check(ctx context.Context, currentTag string) (UpdateInfo, error) {
 			info.Filename = a.Name
 			info.FileSize = a.Size
 		}
+		if a.Name == targetName+".blocks.json" {
+			info.BlocksURL = a.BrowserDownloadURL
+		}
 		if a.Name == shaName {
 			info.SHA256URL = a.BrowserDownloadURL
 		}
@@ -229,8 +217,12 @@ func Download(ctx context.Context, info UpdateInfo, onProgress func(DownloadProg
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	archivePath := filepath.Join(updatesDir, info.Filename)
-	if err := downloadFile(ctx, info.DownloadURL, archivePath, info.FileSize, onProgress); err != nil {
-		return "", fmt.Errorf("download: %w", err)
+	base := assetName(filepath.Base(strings.TrimPrefix(info.CurrentTag, "v")))
+	if err := assemble(ctx, info, filepath.Join(updatesDir, base), archivePath, onProgress); err != nil {
+		if err := downloadFile(ctx, info.DownloadURL, archivePath, info.FileSize, onProgress); err != nil {
+			os.Remove(archivePath)
+			return "", fmt.Errorf("download: %w", err)
+		}
 	}
 
 	if err := verifyChecksum(ctx, archivePath, info.SHA256URL); err != nil {
@@ -373,174 +365,39 @@ func verifyChecksum(ctx context.Context, archivePath, sha256URL string) error {
 	return nil
 }
 
-// PrepareInstall extracts the downloaded archive and returns the path to the
-// new binary. On Windows it also creates a batch script that will replace the
-// running exe after it exits.
-func PrepareInstall(archivePath string) (string, error) {
-	cfgDir, err := appdir.ConfigDir()
+// PrepareInstall rechecks the cached file immediately before extraction.
+func PrepareInstall(archivePath, checksumURL string) (string, error) {
+	if err := verifyChecksum(context.Background(), archivePath, checksumURL); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(filepath.Dir(archivePath), "extract-")
 	if err != nil {
 		return "", err
 	}
-	updatesDir := filepath.Join(cfgDir, "updates")
-	extractDir := filepath.Join(updatesDir, "extracted")
-	os.RemoveAll(extractDir)
-	if err := os.MkdirAll(extractDir, 0o755); err != nil {
-		return "", err
+	if strings.HasSuffix(archivePath, ".zip") {
+		err = extractZip(archivePath, dir)
+	} else {
+		err = extractTarGz(archivePath, dir)
 	}
-
-	switch {
-	case strings.HasSuffix(archivePath, ".zip"):
-		if err := extractZip(archivePath, extractDir); err != nil {
-			return "", fmt.Errorf("extract zip: %w", err)
-		}
-	case strings.HasSuffix(archivePath, ".tar.gz"):
-		if err := extractTarGz(archivePath, extractDir); err != nil {
-			return "", fmt.Errorf("extract tar.gz: %w", err)
-		}
-	default:
-		return "", fmt.Errorf("unsupported archive format: %s", archivePath)
-	}
-
-	// Find the new binary
-	newBinary := findBinary(extractDir)
-	if newBinary == "" {
-		return "", fmt.Errorf("no binary found in archive")
-	}
-
-	debuglog.Printf("[UPDATER] prepared: %s", newBinary)
-	return newBinary, nil
-}
-
-// findBinary locates the CursorBridge executable in the extracted directory.
-func findBinary(dir string) string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return ""
-	}
-	for _, e := range entries {
-		name := e.Name()
-		if runtime.GOOS == "windows" {
-			if strings.EqualFold(name, "CursorBridge.exe") {
-				return filepath.Join(dir, name)
-			}
-		} else {
-			if name == "CursorBridge" && !e.IsDir() {
-				return filepath.Join(dir, name)
-			}
-		}
-	}
-	// Check one level deep (macOS .app bundle, tar structure)
-	for _, e := range entries {
-		if e.IsDir() {
-			sub := filepath.Join(dir, e.Name())
-			if p := findBinary(sub); p != "" {
-				return p
-			}
-		}
-	}
-	return ""
-}
-
-// InstallAndRestart replaces the running binary with the new one and restarts.
-// On Windows, this creates a batch script because the running exe is locked.
-// On macOS/Linux, it uses a shell script.
-func InstallAndRestart(newBinary string, quitFn func()) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("get exe path: %w", err)
-	}
-	exe, err = filepath.EvalSymlinks(exe)
-	if err != nil {
-		return fmt.Errorf("resolve exe path: %w", err)
-	}
-
-	cfgDir, err := appdir.ConfigDir()
-	if err != nil {
-		return err
-	}
-	updatesDir := filepath.Join(cfgDir, "updates")
-
+	name := "CursorBridge"
 	switch runtime.GOOS {
 	case "windows":
-		return installWindows(exe, newBinary, updatesDir, quitFn)
-	default:
-		return installUnix(exe, newBinary, updatesDir, quitFn)
+		name += ".exe"
+	case "darwin":
+		name += ".app"
 	}
-}
-
-func installWindows(exe, newBinary, updatesDir string, quitFn func()) error {
-	script := filepath.Join(updatesDir, "apply-update.bat")
-	content := fmt.Sprintf(`@echo off
-echo Applying update...
-timeout /t 2 /nobreak >nul
-:retry
-copy /y "%s" "%s"
-if errorlevel 1 (
-    timeout /t 1 /nobreak >nul
-    goto retry
-)
-start "" "%s"
-del "%s"
-del "%s"
-`, newBinary, exe, exe, newBinary, script)
-
-	if err := os.WriteFile(script, []byte(content), 0o644); err != nil {
-		return fmt.Errorf("write script: %w", err)
+	target := filepath.Join(dir, name)
+	if err == nil {
+		st, e := os.Stat(target)
+		if e != nil {
+			err = e
+		} else if (runtime.GOOS == "darwin") != st.IsDir() {
+			err = fmt.Errorf("unexpected release layout")
+		}
 	}
-
-	debuglog.Printf("[UPDATER] launching update script: %s", script)
-	// Launch the script detached
-	if err := startDetached("cmd.exe", "/c", script); err != nil {
-		return fmt.Errorf("start script: %w", err)
-	}
-
-	if quitFn != nil {
-		quitFn()
-	}
-	return nil
-}
-
-func installUnix(exe, newBinary, updatesDir string, quitFn func()) error {
-	script := filepath.Join(updatesDir, "apply-update.sh")
-	content := fmt.Sprintf(`#!/bin/sh
-echo "Applying update..."
-sleep 2
-for i in 1 2 3 4 5; do
-    cp -f "%s" "%s" && break
-    sleep 1
-done
-chmod +x "%s"
-nohup "%s" >/dev/null 2>&1 &
-rm -f "%s"
-rm -f "%s"
-`, newBinary, exe, exe, exe, newBinary, script)
-
-	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
-		return fmt.Errorf("write script: %w", err)
-	}
-
-	debuglog.Printf("[UPDATER] launching update script: %s", script)
-	if err := startDetached("/bin/sh", script); err != nil {
-		return fmt.Errorf("start script: %w", err)
-	}
-
-	if quitFn != nil {
-		quitFn()
-	}
-	return nil
-}
-
-// startDetached launches a command detached from the current process.
-func startDetached(name string, args ...string) error {
-	// Use os/exec but detach the process so it survives our exit.
-	// On Windows, we need Cmd.SysProcAttr with CREATE_NEW_PROCESS_GROUP.
-	attr, err := detachedProcessAttr()
 	if err != nil {
-		return err
+		os.RemoveAll(dir)
+		return "", err
 	}
-	cmd := exec.Command(name, args...)
-	cmd.SysProcAttr = attr
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	return cmd.Start()
+	return target, nil
 }

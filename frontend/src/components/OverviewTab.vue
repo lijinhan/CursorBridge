@@ -9,7 +9,7 @@ import AnthropicMark from "./logos/AnthropicMark.vue";
 
 const store = useProxyStore();
 
-const APP_VERSION = "1.0.1";
+const APP_VERSION = import.meta.env.VITE_APP_VERSION || "1.0.1";
 const GITHUB_REPO = "lijinhan/CursorBridge";
 const GITHUB_URL = `https://github.com/${GITHUB_REPO}`;
 
