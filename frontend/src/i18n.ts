@@ -140,6 +140,9 @@ const zhCN: TranslationMap = {
 
   // Footer
   "footer.checkUpdates": "检查更新",
+  "footer.download": "下载",
+  "footer.dismiss": "忽略",
+  "footer.install": "安装并重启",
   "footer.checking": "检查中…",
   "footer.updateAvailable": "发现新版本 {version}！",
   "footer.noUpdate": "当前已是最新版本。",
@@ -302,6 +305,9 @@ const en: TranslationMap = {
 
   // Footer
   "footer.checkUpdates": "Check for updates",
+  "footer.download": "Download",
+  "footer.dismiss": "Dismiss",
+  "footer.install": "Install and restart",
   "footer.checking": "Checking…",
   "footer.updateAvailable": "New version {version} available!",
   "footer.noUpdate": "You're on the latest version.",
@@ -447,6 +453,9 @@ const ja: TranslationMap = {
   "close.tray": "トレイに最小化",
   "close.remember": "選択を記憶",
   "footer.checkUpdates": "更新を確認",
+  "footer.download": "ダウンロード",
+  "footer.dismiss": "閉じる",
+  "footer.install": "インストールして再起動",
   "footer.checking": "確認中…",
   "footer.updateAvailable": "バージョン {version} が利用可能です。",
   "footer.noUpdate": "最新です。",
@@ -590,6 +599,9 @@ const ko: TranslationMap = {
   "close.tray": "트레이로 최소화",
   "close.remember": "선택 기억",
   "footer.checkUpdates": "업데이트 확인",
+  "footer.download": "다운로드",
+  "footer.dismiss": "닫기",
+  "footer.install": "설치 및 재시작",
   "footer.checking": "확인 중…",
   "footer.updateAvailable": "새 버전 {version} 사용 가능",
   "footer.noUpdate": "최신 버전입니다.",

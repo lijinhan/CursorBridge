@@ -64,6 +64,10 @@ jobs:
       - name: go vet
         run: go vet ./...
 
+      - name: Test update installation and rollback
+        if: matrix.os != 'ubuntu-22.04'
+        run: go test -count=1 ./internal/updater
+
       - name: Run Go unit tests
         if: matrix.os == 'ubuntu-22.04'
         run: go test -count=1 ./internal/...

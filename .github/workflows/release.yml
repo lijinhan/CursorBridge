@@ -67,6 +67,14 @@ jobs:
         shell: bash
         run: go install github.com/tc-hib/go-winres@latest
 
+      - name: Embed release version
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          printf 'v%s' "$VERSION" > internal/bridge/version.txt
+          echo "VITE_APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
@@ -137,6 +145,14 @@ jobs:
         run: |
           go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Embed release version
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          printf 'v%s' "$VERSION" > internal/bridge/version.txt
+          echo "VITE_APP_VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Install frontend deps
         working-directory: frontend
@@ -219,6 +235,14 @@ jobs:
           go install "github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
+      - name: Embed release version
+        shell: bash
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          printf 'v%s' "$VERSION" > internal/bridge/version.txt
+          echo "VITE_APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Install frontend deps
         working-directory: frontend
         run: npm ci
@@ -291,6 +315,7 @@ jobs:
           mkdir -p release
           # Flatten artifacts/*/<file> → release/<file>
           find artifacts -mindepth 2 -maxdepth 2 -type f -exec cp -v {} release/ \;
+          python3 build/release_blocks.py release
           ls -la release
 
       - name: Extract changelog section (if CHANGELOG.md present)
