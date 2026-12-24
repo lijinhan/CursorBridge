@@ -46,6 +46,13 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     openAICompatible: true,
   },
   {
+    id: "lmstudio",
+    label: "LM Studio",
+    defaultBaseURL: "http://localhost:1234/v1",
+    defaultModel: "",
+    openAICompatible: true,
+  },
+  {
     id: "mistral",
     label: "Mistral",
     defaultBaseURL: "https://api.mistral.ai/v1",

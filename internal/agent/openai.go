@@ -15,14 +15,14 @@ import (
 
 // openAIRequest is the minimal subset of the chat-completions schema we use.
 type openAIRequest struct {
-	Model           string              `json:"model"`
-	Messages        []openAIMessage     `json:"messages"`
-	Stream          bool                `json:"stream"`
-	Tools           []openAITool        `json:"tools,omitempty"`
-	StreamOptions   *openAIStreamOpts   `json:"stream_options,omitempty"`
-	MaxTokens       int                 `json:"max_tokens,omitempty"`
-	ReasoningEffort string              `json:"reasoning_effort,omitempty"`
-	ServiceTier     string              `json:"service_tier,omitempty"`
+	Model           string            `json:"model"`
+	Messages        []openAIMessage   `json:"messages"`
+	Stream          bool              `json:"stream"`
+	Tools           []openAITool      `json:"tools,omitempty"`
+	StreamOptions   *openAIStreamOpts `json:"stream_options,omitempty"`
+	MaxTokens       int               `json:"max_tokens,omitempty"`
+	ReasoningEffort string            `json:"reasoning_effort,omitempty"`
+	ServiceTier     string            `json:"service_tier,omitempty"`
 }
 
 type openAIStreamOpts struct {
@@ -50,9 +50,9 @@ func textMessage(role, text string) openAIMessage {
 }
 
 type openAIContentPart struct {
-	Type     string              `json:"type"`
-	Text     string              `json:"text,omitempty"`
-	ImageURL *openAIImageURL     `json:"image_url,omitempty"`
+	Type     string          `json:"type"`
+	Text     string          `json:"text,omitempty"`
+	ImageURL *openAIImageURL `json:"image_url,omitempty"`
 }
 
 type openAIImageURL struct {
@@ -164,7 +164,7 @@ func streamOpenAI(
 	if baseURL == "" {
 		return nil, errors.New("缺少基础 URL")
 	}
-	if apiKey == "" {
+	if apiKey == "" && !opts.APIKeyOptional {
 		return nil, errors.New("缺少 API 密钥")
 	}
 	if model == "" {
@@ -218,7 +218,9 @@ func streamOpenAI(
 			return result, err
 		}
 		httpReq.Header.Set("Content-Type", "application/json")
-		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+		if apiKey != "" {
+			httpReq.Header.Set("Authorization", "Bearer "+apiKey)
+		}
 		httpReq.Header.Set("Accept", "text/event-stream")
 
 		client := &http.Client{Timeout: timeout}
@@ -356,7 +358,7 @@ var validReasoningEfforts = map[string]string{
 	"low":     "low",
 	"medium":  "medium",
 	"high":    "high",
-	"xhigh":  "xhigh",
+	"xhigh":   "xhigh",
 	"none":    "low",
 	"extreme": "xhigh",
 	"max":     "xhigh",

@@ -44,7 +44,7 @@ type lockedWriter struct {
 	mu   sync.Mutex
 	w    io.Writer
 	err  error // sticky write error — once set, all writes fail fast
-	done bool   // true after first write error
+	done bool  // true after first write error
 }
 
 func (l *lockedWriter) Write(p []byte) (int, error) {
@@ -101,6 +101,7 @@ type AdapterResolverFunc func() []AdapterTarget
 func (f AdapterResolverFunc) Resolve() []AdapterTarget { return f() }
 
 type AdapterOpts struct {
+	APIKeyOptional     bool
 	ReasoningEffort    string
 	ServiceTier        string
 	MaxOutputTokens    int
@@ -123,6 +124,7 @@ func AdapterTargetFromRelay(a relay.AdapterInfo) AdapterTarget {
 		StableID:     a.StableID(),
 		DisplayName:  a.DisplayName,
 		Opts: AdapterOpts{
+			APIKeyOptional:     a.Type == "ollama" || a.Type == "lmstudio",
 			ReasoningEffort:    a.ReasoningEffort,
 			ServiceTier:        a.ServiceTier,
 			MaxOutputTokens:    a.MaxOutputTokens,
@@ -312,6 +314,7 @@ func writeEndStreamError(w io.Writer, msg string) {
 // Compile-time guard so I notice if proto stops being used here in a future
 // refactor.
 var _ = proto.Marshal
+
 type setupResult struct {
 	deps            *AgentDeps
 	w               *lockedWriter

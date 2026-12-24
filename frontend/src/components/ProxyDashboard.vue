@@ -94,6 +94,7 @@ async function saveEditor(runTest = false) {
   } else {
     store.cfg.modelAdapters[editorIndex.value] = editorModel.value;
   }
+  store.providerTab = editorProvider.value;
   await store.persistConfig();
   if (runTest) {
     editorTestRunning.value = true;
@@ -110,7 +111,16 @@ async function saveEditor(runTest = false) {
 }
 
 function onEditorProviderChange(p: Provider) {
+  if (!editorModel.value || editorProvider.value === p) return;
+  const preset = getPreset(p);
   editorProvider.value = p;
+  showApiKey.value = false;
+  // Never carry credentials or a previous probe result across providers.
+  Object.assign(editorModel.value, {
+    type: p, baseURL: preset.defaultBaseURL, modelID: preset.defaultModel,
+    apiKey: "", lastTestedAt: undefined, lastTestResult: undefined,
+    reasoningEffort: "", serviceTier: "", thinkingBudget: 0,
+  });
 }
 
 function onEditorModelUpdate(m: ModelAdapter) {
