@@ -33,6 +33,12 @@ const emit = defineEmits<{
     >
       {{ t('tab.stats') }}
     </button>
+    <button
+      :class="['tab', currentView === 'notes' ? 'tab-active' : '']"
+      @click="emit('update:currentView', 'notes')"
+    >
+      {{ t('tab.notes') }}
+    </button>
     <span class="tab-spacer"></span>
     <button
       class="link-btn"

@@ -146,3 +146,9 @@ MIT
 ## 日志
 
 通过环境变量 `CURSORBRIDGE_LOG_LEVEL` 设置日志级别（`debug`、`info`、`warn`、`error`，默认 `info`）。配置目录中的 `cursorbridge.log` 达到 10 MiB 后轮转，最多保留 3 份备份，最长保留 14 天。
+
+## 本地笔记
+
+在「笔记」页新建、编辑、重命名或删除笔记。点击保存后写入应用设置目录的 `notepads.json`。同名笔记不会相互覆盖。切换页签会保留编辑内容，退出前请保存。
+
+本地只读接口 `/aiserver.v1.AiService/GetNotepad` 按名称查找笔记。仓库的协议文件没有定义此 RPC，应用约定使用 `ConversationMessage.NotepadContext` 的 name 和 text 字段。空名称不会返回笔记列表。尚未确认不同 Cursor 版本是否使用相同的消息结构。
