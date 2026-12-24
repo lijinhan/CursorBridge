@@ -333,6 +333,7 @@ textarea:focus {
 
 /* ============ PROVIDER BAR ============ */
 .provider-bar {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { t, locale } from "../i18n";
 import { useProxyStore } from "../stores/proxy";
 
 const store = useProxyStore();
@@ -11,73 +11,56 @@ function formatNum(n: number): string {
 }
 
 function shortDate(d: string): string {
-  // YYYY-MM-DD -> "4月12日"
-  const parts = d.split("-");
-  if (parts.length !== 3) return d;
-  const m = [
-    "1月",
-    "2月",
-    "3月",
-    "4月",
-    "5月",
-    "6月",
-    "7月",
-    "8月",
-    "9月",
-    "10月",
-    "11月",
-    "12月",
-  ];
-  const mi = Number(parts[1]) - 1;
-  return (m[mi] ?? parts[1]) + Number(parts[2]) + "日";
+  const date = new Date(d + "T00:00:00");
+  return isNaN(date.getTime()) ? d : date.toLocaleDateString(locale.value, {month:"short",day:"numeric"});
 }
 </script>
 
 <template>
   <div class="page">
     <div class="overview-section-head">
-      <h3>Token usage</h3>
+      <h3>{{ t('stats.title') }}</h3>
       <span class="row-desc" style="margin: 0"
-        >Aggregated from on-disk conversation history.</span
+        >{{ t('stats.desc') }}</span
       >
     </div>
 
     <div class="stat-cards">
       <div class="stat-card">
-        <div class="stat-label">Total tokens</div>
+        <div class="stat-label">{{ t('stats.totalTokens') }}</div>
         <div class="stat-value">{{ formatNum(store.stats.totalTokens) }}</div>
         <div class="stat-sub">{{ store.stats.totalTokens.toLocaleString() }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Prompt</div>
+        <div class="stat-label">{{ t('stats.prompt') }}</div>
         <div class="stat-value">{{ formatNum(store.stats.totalPromptTokens) }}</div>
-        <div class="stat-sub">input</div>
+        <div class="stat-sub">{{ t('stats.input') }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Completion</div>
+        <div class="stat-label">{{ t('stats.completion') }}</div>
         <div class="stat-value">
           {{ formatNum(store.stats.totalCompletionTokens) }}
         </div>
-        <div class="stat-sub">output</div>
+        <div class="stat-sub">{{ t('stats.output') }}</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Conversations</div>
+        <div class="stat-label">{{ t('stats.conversations') }}</div>
         <div class="stat-value">{{ store.stats.conversationCount }}</div>
-        <div class="stat-sub">{{ store.stats.turnCount }} turns</div>
+        <div class="stat-sub">{{ store.stats.turnCount }} {{ t('stats.turns') }}</div>
       </div>
     </div>
 
     <section class="card form-section" style="margin-top: 16px">
       <div class="section-head">
-        <h3>Last 7 days</h3>
-        <p>Prompt vs completion tokens per day (local time).</p>
+        <h3>{{ t('stats.last7days') }}</h3>
+        <p>{{ t('stats.last7daysDesc') }}</p>
       </div>
       <div
         v-if="store.maxDailyTotal === 0"
         class="empty-mini"
         style="margin: 8px 0"
       >
-        No usage recorded in the last week.
+        {{ t('stats.noUsage') }}
       </div>
       <div v-else class="chart7">
         <div v-for="d in store.stats.last7Days" :key="d.date" class="chart-col">
@@ -90,7 +73,7 @@ function shortDate(d: string): string {
                     ? (d.promptTokens / store.maxDailyTotal) * 100
                     : 0) + '%',
               }"
-              :title="'Prompt ' + d.promptTokens.toLocaleString()"
+              :title="t('stats.prompt') + ' ' + d.promptTokens.toLocaleString()"
             ></div>
             <div
               class="chart-bar chart-bar-completion"
@@ -100,7 +83,7 @@ function shortDate(d: string): string {
                     ? (d.completionTokens / store.maxDailyTotal) * 100
                     : 0) + '%',
               }"
-              :title="'Completion ' + d.completionTokens.toLocaleString()"
+              :title="t('stats.completion') + ' ' + d.completionTokens.toLocaleString()"
             ></div>
           </div>
           <div class="chart-label">{{ shortDate(d.date) }}</div>
@@ -110,33 +93,33 @@ function shortDate(d: string): string {
         </div>
       </div>
       <div class="chart-legend">
-        <span class="leg-dot leg-prompt"></span> Prompt
+        <span class="leg-dot leg-prompt"></span> {{ t('stats.prompt') }}
         <span class="leg-dot leg-completion" style="margin-left: 14px"></span>
-        Completion
+        {{ t('stats.completion') }}
       </div>
     </section>
 
     <section class="card form-section" style="margin-top: 16px">
       <div class="section-head">
-        <h3>Per model</h3>
-        <p>Sorted by total tokens. One row per model+provider pair.</p>
+        <h3>{{ t('stats.perModel') }}</h3>
+        <p>{{ t('stats.perModelDesc') }}</p>
       </div>
       <div
         v-if="!store.stats.perModel.length"
         class="empty-mini"
         style="margin: 8px 0"
       >
-        No turns recorded yet.
+        {{ t('stats.noTurns') }}
       </div>
       <table v-else class="stats-table">
         <thead>
           <tr>
-            <th>Model</th>
-            <th>Provider</th>
-            <th class="num">Prompt</th>
-            <th class="num">Completion</th>
-            <th class="num">Total</th>
-            <th class="num">Turns</th>
+            <th>{{ t('stats.colModel') }}</th>
+            <th>{{ t('stats.colProvider') }}</th>
+            <th class="num">{{ t('stats.prompt') }}</th>
+            <th class="num">{{ t('stats.completion') }}</th>
+            <th class="num">{{ t('stats.colTotal') }}</th>
+            <th class="num">{{ t('stats.colTurns') }}</th>
           </tr>
         </thead>
         <tbody>

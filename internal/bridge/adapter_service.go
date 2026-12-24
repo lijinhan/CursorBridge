@@ -23,7 +23,7 @@ func (s *ProxyService) TestAdapter(index int) (ModelAdapterConfig, error) {
 	}
 	a := cfg.ModelAdapters[index]
 
-	if a.APIKey == "" {
+	if a.APIKey == "" && a.Type != "ollama" && a.Type != "lmstudio" {
 		a.LastTestResult = "missing API key"
 	} else if a.BaseURL == "" {
 		a.LastTestResult = "missing base URL"
@@ -77,7 +77,9 @@ func runAdapterInferenceTest(ctx context.Context, a ModelAdapterConfig) (string,
 			return "", errors.New("invalid URL: " + err.Error())
 		}
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+a.APIKey)
+		if a.APIKey != "" {
+			req.Header.Set("Authorization", "Bearer "+a.APIKey)
+		}
 	}
 	client := &http.Client{Timeout: 20 * time.Second}
 	resp, err := client.Do(req)
@@ -96,4 +98,3 @@ func runAdapterInferenceTest(ctx context.Context, a ModelAdapterConfig) (string,
 	}
 	return "", fmt.Errorf("http %d — %s", resp.StatusCode, snippet)
 }
-
