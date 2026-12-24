@@ -2,6 +2,7 @@
 import { ref, computed } from "vue";
 import { useProxyStore } from "../stores/proxy";
 import type { ModelAdapter, Provider } from "../types";
+import { PROVIDER_PRESETS, getPreset } from "../providers";
 import { t } from "../i18n";
 import OpenAIMark from "./logos/OpenAIMark.vue";
 import AnthropicMark from "./logos/AnthropicMark.vue";
@@ -54,17 +55,18 @@ function saveEditor(runTest: boolean) {
 
     <div class="provider-bar slim">
       <button
-        :class="['prov', props.editorProvider === 'openai' ? 'prov-openai' : '']"
-        @click="emit('update:editorProvider', 'openai')"
+        v-for="preset in PROVIDER_PRESETS"
+        :key="preset.id"
+        class="prov"
+        :aria-pressed="props.editorProvider === preset.id"
+        :class="props.editorProvider === preset.id ? (preset.openAICompatible ? 'prov-openai' : 'prov-anthropic') : ''"
+        @click="emit('update:editorProvider', preset.id)"
       >
-        <OpenAIMark class="prov-logo" /> OpenAI
+        <OpenAIMark v-if="preset.id === 'openai'" class="prov-logo" />
+        <AnthropicMark v-if="preset.id === 'anthropic'" class="prov-logo" />
+        {{ preset.label }}
       </button>
-      <button
-        :class="['prov', props.editorProvider === 'anthropic' ? 'prov-anthropic' : '']"
-        @click="emit('update:editorProvider', 'anthropic')"
-      >
-        <AnthropicMark class="prov-logo" /> Anthropic
-      </button>
+
     </div>
 
     <section class="card form-section">
@@ -88,7 +90,7 @@ function saveEditor(runTest: boolean) {
           <input
             :value="props.editorModel?.modelID"
             @input="emit('update:editorModel', { ...props.editorModel!, modelID: ($event.target as HTMLInputElement).value })"
-            :placeholder="props.editorProvider === 'openai' ? 'gpt-4o' : 'claude-sonnet-4-5'"
+            :placeholder="getPreset(props.editorProvider).defaultModel"
           />
         </div>
       </div>
@@ -148,7 +150,7 @@ function saveEditor(runTest: boolean) {
           <input
             :value="props.editorModel?.baseURL"
             @input="emit('update:editorModel', { ...props.editorModel!, baseURL: ($event.target as HTMLInputElement).value })"
-            :placeholder="props.editorProvider === 'openai' ? 'https://api.openai.com/v1' : 'https://api.anthropic.com'"
+            :placeholder="getPreset(props.editorProvider).defaultBaseURL"
           />
         </div>
       </div>

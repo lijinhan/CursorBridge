@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useProxyStore } from "../stores/proxy";
-import type { Provider } from "../types";
+import { PROVIDER_PRESETS, getPreset } from "../providers";
 import { t } from "../i18n";
 import OpenAIMark from "./logos/OpenAIMark.vue";
 import AnthropicMark from "./logos/AnthropicMark.vue";
@@ -47,21 +47,19 @@ function openEditor(i: number) {
   <div class="page">
     <div class="provider-bar">
       <button
-        :class="['prov', store.providerTab === 'openai' ? 'prov-openai' : '']"
-        @click="store.providerTab = 'openai'"
+        v-for="preset in PROVIDER_PRESETS"
+        :key="preset.id"
+        class="prov"
+        :aria-pressed="store.providerTab === preset.id"
+        :class="store.providerTab === preset.id ? (preset.openAICompatible ? 'prov-openai' : 'prov-anthropic') : ''"
+        @click="store.providerTab = preset.id"
       >
-        <OpenAIMark class="prov-logo" />
-        <span>OpenAI</span>
-        <span class="prov-count">{{ store.openAICount }}</span>
+        <OpenAIMark v-if="preset.id === 'openai'" class="prov-logo" />
+        <AnthropicMark v-if="preset.id === 'anthropic'" class="prov-logo" />
+        {{ preset.label }}
+        <span class="prov-count">{{ store.adapterCountByType(preset.id) }}</span>
       </button>
-      <button
-        :class="['prov', store.providerTab === 'anthropic' ? 'prov-anthropic' : '']"
-        @click="store.providerTab = 'anthropic'"
-      >
-        <AnthropicMark class="prov-logo" />
-        <span>Anthropic</span>
-        <span class="prov-count">{{ store.anthropicCount }}</span>
-      </button>
+
 
       <span class="tab-spacer" />
 
@@ -80,10 +78,10 @@ function openEditor(i: number) {
     <div v-if="!store.filteredAdapters.length" class="empty">
       <div class="empty-icon">
         <OpenAIMark v-if="store.providerTab === 'openai'" />
-        <AnthropicMark v-else />
+        <AnthropicMark v-else-if="store.providerTab === 'anthropic'" />
       </div>
       <div class="empty-title">
-        {{ t('models.noModels', { provider: store.providerTab === 'openai' ? 'OpenAI' : 'Anthropic' }) }}
+        {{ t('models.noModels', { provider: getPreset(store.providerTab).label }) }}
       </div>
       <div class="empty-desc">
         {{ t('models.addFirstDesc') }}
