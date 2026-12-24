@@ -83,6 +83,7 @@ export const useProxyStore = defineStore("proxy", () => {
     if (!c.activeModelID) c.activeModelID = "";
     if (!c.commitModelID) c.commitModelID = "";
     if (!c.reviewModelID) c.reviewModelID = "";
+    if (!c.completionModelID) c.completionModelID = "";
     cfg.value = c;
     tweaks.value = (await ProxyService.GetCursorSettingsStatus()) as CursorTweaks;
   }
@@ -156,6 +157,7 @@ export const useProxyStore = defineStore("proxy", () => {
     if (removed && cfg.value.activeModelID === removed.modelID) cfg.value.activeModelID = "";
     if (removed && cfg.value.commitModelID === removed.modelID) cfg.value.commitModelID = "";
     if (removed && cfg.value.reviewModelID === removed.modelID) cfg.value.reviewModelID = "";
+    if (removed && cfg.value.completionModelID === removed.modelID) cfg.value.completionModelID = "";
     await persistConfig();
   }
 

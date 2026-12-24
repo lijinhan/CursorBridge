@@ -202,6 +202,15 @@ const emit = defineEmits<{
                 </option>
               </select>
             </label>
+            <label class="special-model-field">
+              <span>{{ t('settings.codeCompletion') }}</span>
+              <select v-model="store.cfg.completionModelID" @change="store.persistConfig">
+                <option value="">{{ t('settings.defaultModel') }}</option>
+                <option v-for="opt in store.modelOptions" :key="`completion-${opt.value}`" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
+            </label>
           </div>
         </div>
       </div>
