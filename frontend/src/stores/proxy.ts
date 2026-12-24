@@ -1,7 +1,8 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { ProxyService } from "../../bindings/cursorbridge/internal/bridge";
-import type { ProxyState, ModelAdapter, UserConfig, CursorTweaks, Provider, UsageStats } from "../types";
+import { UpdateService } from "../../bindings/cursorbridge/internal/bridge";
+import type { ProxyState, ModelAdapter, UserConfig, CursorTweaks, Provider, UsageStats, UpdateState } from "../types";
 
 export const useProxyStore = defineStore("proxy", () => {
   const state = ref<ProxyState>({
@@ -38,6 +39,12 @@ export const useProxyStore = defineStore("proxy", () => {
     last7Days: [],
   });
   const statsLoading = ref(false);
+  const updateState = ref<UpdateState>({
+    checking: false,
+    available: false,
+    downloading: false,
+    installing: false,
+  });
 
   const filteredAdapters = computed(() =>
     cfg.value.modelAdapters
@@ -165,12 +172,41 @@ export const useProxyStore = defineStore("proxy", () => {
     state.value.lastError = undefined;
   }
 
+  async function runUpdate(action: () => Promise<UpdateState>, phase?: "checking" | "downloading" | "installing") {
+    const state = updateState.value;
+    if (state.checking || state.downloading || state.installing) return;
+    if (phase) state[phase] = true;
+    let polling = false;
+    const timer = phase === "downloading" ? window.setInterval(async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const snapshot = await UpdateService.GetState();
+        if (updateState.value === state) state.progress = snapshot.progress;
+      } catch { /* The download promise reports final errors. */ }
+      finally { polling = false; }
+    }, 300) : undefined;
+    try {
+      updateState.value = await action();
+    } catch (error) {
+      updateState.value = {checking: false, downloading: false, installing: false, available: false, error: String(error)};
+    } finally {
+      window.clearInterval(timer);
+    }
+  }
+
+  const checkForUpdates = () => runUpdate(UpdateService.CheckForUpdates, "checking");
+  const downloadUpdate = () => runUpdate(UpdateService.DownloadUpdate, "downloading");
+  const installUpdate = () => runUpdate(UpdateService.InstallUpdate, "installing");
+  const dismissUpdate = () => runUpdate(UpdateService.DismissUpdate);
+
   return {
     state, cfg, tweaks, busy, caBusy, providerTab, stats, statsLoading,
+    updateState,
     filteredAdapters, adapterCountByType, modelOptions, shortFP,
     allTweaksOn, maxDailyTotal,
     refresh, loadStats, toggleService, persistConfig, toggleCAInstall,
     applyTweaks, revertTweaks, testAdapter, testAll, duplicate, removeAdapter,
-    clearError,
+    clearError, checkForUpdates, downloadUpdate, installUpdate, dismissUpdate,
   };
 });

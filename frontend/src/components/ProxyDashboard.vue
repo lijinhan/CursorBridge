@@ -31,6 +31,7 @@ let offCloseEvent: (() => void) | null = null;
 
 onMounted(() => {
   store.refresh();
+  void store.checkForUpdates();
   offStateEvent = Events.On("proxyState", () => {
     store.refresh();
   });
