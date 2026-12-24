@@ -307,6 +307,8 @@ const emit = defineEmits<{
       <select class="locale-select" :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value)">
         <option value="zh-CN">中文</option>
         <option value="en">English</option>
+        <option value="ja">日本語</option>
+        <option value="ko">한국어</option>
       </select>
       <button class="link-btn" @click="openRepo">GitHub</button>
       <button

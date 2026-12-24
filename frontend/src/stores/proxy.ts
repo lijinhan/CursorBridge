@@ -2,7 +2,6 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { ProxyService } from "../../bindings/cursorbridge/internal/bridge";
 import type { ProxyState, ModelAdapter, UserConfig, CursorTweaks, Provider, UsageStats } from "../types";
-import { t } from "../i18n";
 
 export const useProxyStore = defineStore("proxy", () => {
   const state = ref<ProxyState>({
@@ -167,28 +166,10 @@ export const useProxyStore = defineStore("proxy", () => {
     state.value.lastError = undefined;
   }
 
-  const usageSummary = computed(() => ({
-    total: stats.value.totalTokens,
-    prompt: stats.value.totalPromptTokens,
-    completion: stats.value.totalCompletionTokens,
-    conversations: stats.value.conversationCount,
-    turns: stats.value.turnCount,
-  }));
-  const usageByModel = computed(() =>
-    stats.value.perModel.map((m) => ({
-      model: m.model,
-      provider: m.provider,
-      prompt: m.promptTokens,
-      completion: m.completionTokens,
-      total: m.promptTokens + m.completionTokens,
-      turns: m.turnCount,
-    })),
-  );
-
   return {
     state, cfg, tweaks, busy, caBusy, providerTab, stats, statsLoading,
     filteredAdapters, openAICount, anthropicCount, modelOptions, shortFP,
-    allTweaksOn, maxDailyTotal, usageSummary, usageByModel,
+    allTweaksOn, maxDailyTotal,
     refresh, loadStats, toggleService, persistConfig, toggleCAInstall,
     applyTweaks, revertTweaks, testAdapter, testAll, duplicate, removeAdapter,
     clearError,

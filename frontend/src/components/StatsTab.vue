@@ -1,80 +1,145 @@
 <script setup lang="ts">
+import { t, locale } from "../i18n";
 import { useProxyStore } from "../stores/proxy";
-import { t } from "../i18n";
 
 const store = useProxyStore();
+
+function formatNum(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return (n / 1000).toFixed(n < 10_000 ? 1 : 0) + "k";
+  return (n / 1_000_000).toFixed(n < 10_000_000 ? 2 : 1) + "M";
+}
+
+function shortDate(d: string): string {
+  const date = new Date(d + "T00:00:00");
+  return isNaN(date.getTime()) ? d : date.toLocaleDateString(locale.value, {month:"short",day:"numeric"});
+}
 </script>
 
 <template>
   <div class="page">
-    <div class="stats-header">
-      <div>
-        <h3>{{ t('stats.title') }}</h3>
-        <p class="stats-desc">{{ t('stats.desc') }}</p>
-      </div>
+    <div class="overview-section-head">
+      <h3>{{ t('stats.title') }}</h3>
+      <span class="row-desc" style="margin: 0"
+        >{{ t('stats.desc') }}</span
+      >
     </div>
 
-    <div class="stats-cards">
+    <div class="stat-cards">
       <div class="stat-card">
         <div class="stat-label">{{ t('stats.totalTokens') }}</div>
+        <div class="stat-value">{{ formatNum(store.stats.totalTokens) }}</div>
+        <div class="stat-sub">{{ store.stats.totalTokens.toLocaleString() }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">{{ t('stats.prompt') }}</div>
+        <div class="stat-value">{{ formatNum(store.stats.totalPromptTokens) }}</div>
+        <div class="stat-sub">{{ t('stats.input') }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">{{ t('stats.completion') }}</div>
         <div class="stat-value">
-          {{ store.usageSummary.total.toLocaleString() }}
+          {{ formatNum(store.stats.totalCompletionTokens) }}
         </div>
-        <div class="stat-sub">
-          {{ store.usageSummary.prompt.toLocaleString() }}
-          {{ t('stats.input') }} ·
-          {{ store.usageSummary.completion.toLocaleString() }}
-          {{ t('stats.output') }}
-        </div>
+        <div class="stat-sub">{{ t('stats.output') }}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">{{ t('stats.conversations') }}</div>
-        <div class="stat-value">
-          {{ store.usageSummary.conversations.toLocaleString() }}
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">{{ t('stats.turns') }}</div>
-        <div class="stat-value">
-          {{ store.usageSummary.turns.toLocaleString() }}
-        </div>
+        <div class="stat-value">{{ store.stats.conversationCount }}</div>
+        <div class="stat-sub">{{ store.stats.turnCount }} {{ t('stats.turns') }}</div>
       </div>
     </div>
 
-    <div class="card" style="margin-top: 16px">
-      <div class="row">
-        <div class="row-text">
-          <div class="row-title">{{ t('stats.perModel') }}</div>
-          <div class="row-desc">{{ t('stats.perModelDesc') }}</div>
+    <section class="card form-section" style="margin-top: 16px">
+      <div class="section-head">
+        <h3>{{ t('stats.last7days') }}</h3>
+        <p>{{ t('stats.last7daysDesc') }}</p>
+      </div>
+      <div
+        v-if="store.maxDailyTotal === 0"
+        class="empty-mini"
+        style="margin: 8px 0"
+      >
+        {{ t('stats.noUsage') }}
+      </div>
+      <div v-else class="chart7">
+        <div v-for="d in store.stats.last7Days" :key="d.date" class="chart-col">
+          <div class="chart-bar-wrap">
+            <div
+              class="chart-bar chart-bar-prompt"
+              :style="{
+                height:
+                  (store.maxDailyTotal
+                    ? (d.promptTokens / store.maxDailyTotal) * 100
+                    : 0) + '%',
+              }"
+              :title="t('stats.prompt') + ' ' + d.promptTokens.toLocaleString()"
+            ></div>
+            <div
+              class="chart-bar chart-bar-completion"
+              :style="{
+                height:
+                  (store.maxDailyTotal
+                    ? (d.completionTokens / store.maxDailyTotal) * 100
+                    : 0) + '%',
+              }"
+              :title="t('stats.completion') + ' ' + d.completionTokens.toLocaleString()"
+            ></div>
+          </div>
+          <div class="chart-label">{{ shortDate(d.date) }}</div>
+          <div class="chart-sub">
+            {{ formatNum(d.promptTokens + d.completionTokens) }}
+          </div>
         </div>
       </div>
-      <div class="hr" />
-      <div v-if="!store.usageByModel.length" class="empty-mini">
+      <div class="chart-legend">
+        <span class="leg-dot leg-prompt"></span> {{ t('stats.prompt') }}
+        <span class="leg-dot leg-completion" style="margin-left: 14px"></span>
+        {{ t('stats.completion') }}
+      </div>
+    </section>
+
+    <section class="card form-section" style="margin-top: 16px">
+      <div class="section-head">
+        <h3>{{ t('stats.perModel') }}</h3>
+        <p>{{ t('stats.perModelDesc') }}</p>
+      </div>
+      <div
+        v-if="!store.stats.perModel.length"
+        class="empty-mini"
+        style="margin: 8px 0"
+      >
         {{ t('stats.noTurns') }}
       </div>
-      <table v-else class="data-table">
+      <table v-else class="stats-table">
         <thead>
           <tr>
             <th>{{ t('stats.colModel') }}</th>
             <th>{{ t('stats.colProvider') }}</th>
-            <th class="num">{{ t('stats.colPrompt') }}</th>
-            <th class="num">{{ t('stats.colCompletion') }}</th>
+            <th class="num">{{ t('stats.prompt') }}</th>
+            <th class="num">{{ t('stats.completion') }}</th>
             <th class="num">{{ t('stats.colTotal') }}</th>
             <th class="num">{{ t('stats.colTurns') }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in store.usageByModel" :key="row.model">
-            <td class="mono">{{ row.model }}</td>
-            <td>{{ row.provider }}</td>
-            <td class="num">{{ row.prompt.toLocaleString() }}</td>
-            <td class="num">{{ row.completion.toLocaleString() }}</td>
-            <td class="num">{{ row.total.toLocaleString() }}</td>
-            <td class="num">{{ row.turns.toLocaleString() }}</td>
+          <tr v-for="(m, i) in store.stats.perModel" :key="i">
+            <td class="mono">{{ m.model || "—" }}</td>
+            <td>{{ m.provider || "—" }}</td>
+            <td class="num mono">{{ m.promptTokens.toLocaleString() }}</td>
+            <td class="num mono">
+              {{ m.completionTokens.toLocaleString() }}
+            </td>
+            <td class="num mono">
+              <b>{{
+                (m.promptTokens + m.completionTokens).toLocaleString()
+              }}</b>
+            </td>
+            <td class="num mono">{{ m.turnCount }}</td>
           </tr>
         </tbody>
       </table>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -88,49 +153,149 @@ const store = useProxyStore();
   box-sizing: border-box;
 }
 
-.stats-header {
+.overview-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
-.stats-header h3 {
+.overview-section-head h3 {
   font-size: 14px;
   font-weight: 600;
   color: #e4e4e7;
   margin: 0;
 }
-.stats-desc {
-  font-size: 12px;
-  color: #71717a;
-  margin: 4px 0 0;
-}
 
-.stats-cards {
+.stat-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
 }
 .stat-card {
-  background: #101012;
+  background: #0d0d0f;
   border: 1px solid #1f1f22;
   border-radius: 10px;
   padding: 14px 16px;
 }
 .stat-label {
   font-size: 11px;
-  color: #71717a;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  color: #71717a;
+  margin-bottom: 8px;
 }
 .stat-value {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   color: #fafafa;
-  margin: 4px 0 2px;
+  line-height: 1;
 }
 .stat-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #a1a1aa;
+}
+
+.form-section {
+  padding: 18px 20px;
+}
+
+.chart7 {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  align-items: end;
+  height: 180px;
+  margin-top: 4px;
+}
+.chart-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+.chart-bar-wrap {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  min-height: 2px;
+}
+.chart-bar {
+  width: 14px;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  transition: height 0.2s;
+}
+.chart-bar-prompt {
+  background: #22c55e;
+}
+.chart-bar-completion {
+  background: #60a5fa;
+}
+.chart-label {
+  margin-top: 8px;
   font-size: 11px;
+  color: #a1a1aa;
+}
+.chart-sub {
+  font-size: 10px;
   color: #52525b;
+  margin-top: 2px;
+}
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #a1a1aa;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #1f1f22;
+}
+.leg-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+.leg-prompt {
+  background: #22c55e;
+}
+.leg-completion {
+  background: #60a5fa;
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.stats-table th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #71717a;
+  padding: 8px 12px;
+  border-bottom: 1px solid #1f1f22;
+  font-weight: 500;
+}
+.stats-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #141416;
+  color: #d4d4d8;
+}
+.stats-table tr:last-child td {
+  border-bottom: 0;
+}
+.stats-table .num {
+  text-align: right;
+}
+.stats-table th.num {
+  text-align: right;
 }
 </style>
